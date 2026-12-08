@@ -408,6 +408,7 @@ input[type=month]{width:100%;height:44px;padding:0 12px;border:1px solid var(--l
 .toast{bottom:calc(112px + env(safe-area-inset-bottom))}
 html{-webkit-text-size-adjust:100%}
 body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
+.appver{text-align:center;font-size:12px;color:var(--muted);padding:6px 0 0}
 </style>
 </head>
 <body>
@@ -653,6 +654,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
+  <div class="appver">Dòng Tiền · bản 29</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -2432,7 +2434,15 @@ window.addEventListener("resize",function(){requestAnimationFrame(fitAll);});
   if(!standalone&&!hid)$("installTip").hidden=false;
   $("installHide").addEventListener("click",function(){$("installTip").hidden=true;try{localStorage.setItem("sotien.tip","1");}catch(e){}});
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
-  if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});
+  /* Luôn lấy bản mới: kiểm tra sw.js mỗi lần mở hoặc quay lại app; khi bản mới nhận quyền thì tải lại trang một lần. */
+  if("serviceWorker" in navigator&&location.protocol==="https:"){
+    var hadCtl=!!navigator.serviceWorker.controller,reloaded=false;
+    navigator.serviceWorker.addEventListener("controllerchange",function(){if(hadCtl&&!reloaded){reloaded=true;location.reload();}});
+    navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(reg){
+      reg.update().catch(function(){});
+      document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")reg.update().catch(function(){});});
+    }).catch(function(){});
+  }
 })();
 
 render();
