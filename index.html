@@ -654,7 +654,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
-  <div class="appver">Dòng Tiền · bản 33</div>
+  <div class="appver">Dòng Tiền · bản 34</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -1076,9 +1076,10 @@ function parseQuick(text,defType,spoken){
      So khớp trên bản bỏ dấu (bỏ dấu từng ký tự nên vị trí giữ nguyên), rồi thay đúng đoạn đó trong câu gốc. */
   var fs=Array.from(s).map(function(ch){return ch.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace("đ","d").charAt(0)||ch;}).join("");
   if(fs.length===s.length){
-    var MMO_RE=/ (?:m ?[.&-]? ?m ?[.&-]? ?o|m ?& ?o|em ?-?em ?-?(?:o|au)|mo ?mo ?o|em ?mo ?o)(?= )/g,mm,cuts=[];
+    var MMO_RE=/ (?:m ?[.&-]? ?m ?[.&-]? ?o|m ?& ?o|em ?-?em ?-?(?:o|au)|mo ?-?mo(?: ?-?(?:o|au))?|em ?-?mo ?-?o)(?=[ \d])/g,mm,cuts=[];
     while((mm=MMO_RE.exec(fs)))cuts.push([mm.index,mm.index+mm[0].length]);
-    for(var ci=cuts.length-1;ci>=0;ci--)s=s.slice(0,cuts[ci][0])+" mmo"+s.slice(cuts[ci][1]);
+    for(var ci=cuts.length-1;ci>=0;ci--)s=s.slice(0,cuts[ci][0])+" mmo "+s.slice(cuts[ci][1]);
+    s=s.replace(/\s+/g," ");
   }
   s=s.replace(/(\d)\s*(?:đồng|đ)(?= )/g,"$1đ").replace(/ đồng(?= )/g,"");
   var r={};
@@ -1134,20 +1135,24 @@ function parseQuick(text,defType,spoken){
   return r;
 }
 /* Ghép các mảnh giọng nói Safari trả về thành một câu.
-   - Mảnh tạm (chưa chốt) hoặc mảnh sau chứa mảnh trước: lấy mảnh mới (bản đoán mới nhất).
+   - Mảnh sau bắt đầu bằng mảnh trước, hoặc mảnh trước chưa chốt mà đã có số tiền / cùng chữ đầu: lấy mảnh mới (bản đoán mới nhất).
+   - Mảnh trước chưa chốt, chưa có số tiền và khác chữ đầu ("thu nhập mờ mờ ô" rồi "5 triệu"): nối lại để không mất danh mục.
    - Mảnh sau chỉ là đơn vị ("1.000.000", "1 triệu", "triệu"): gắn vào số trước đó ("50" + "1.000.000" → "50 triệu").
    - Hai mảnh đều có số tiền: mảnh sau là bản chép lại, lấy mảnh sau.
    - Còn lại (ví dụ "cà phê" rồi "45 nghìn"): nối lại. */
 function mergeSpeech(list){
   var T="",Tf=false,norm=function(x){return x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");};
   var amt=function(x){return parseQuick(x,"e",true).amount||0;};
+  var firstWord=function(x){return norm(String(x).split(" ")[0]);};
+  var numOnly=function(x){return String(x).toLowerCase().split(/\s+/).every(function(w){return /^[\d.,]+$/.test(w)||Object.prototype.hasOwnProperty.call(NUMW,w)||/^(mười|mươi|trăm|nghìn|ngàn|triệu|tỷ|tỉ|rưỡi|linh|lẻ|đồng)$/.test(w);});};
   list.forEach(function(r){
     var R=String(r.t||"").replace(/\s+/g," ").trim();if(!R)return;
     if(!T){T=R;Tf=!!r.f;return;}
     var nT=norm(T),nR=norm(R),u=R.toLowerCase().match(/^(?:1|một)?\s*(1\.000\.000\.000|1\.000\.000|1\.000|tỷ|tỉ|triệu|nghìn|ngàn)$/);
     if(u&&/(\d|mươi|trăm|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|lăm)$/i.test(T)){
       var unit={"1.000.000.000":"tỷ","1.000.000":"triệu","1.000":"nghìn","tỉ":"tỷ","ngàn":"nghìn"}[u[1]]||u[1];T=T+" "+unit;
-    }else if(!Tf||nR.indexOf(nT)===0)T=R;
+    }else if(nR.indexOf(nT)===0)T=R;
+    else if(!Tf&&(amt(T)||numOnly(T)||firstWord(T)===firstWord(R)))T=R;
     else if(nT.indexOf(nR)>=0){}
     else if(amt(T)&&amt(R))T=R;
     else T=T+" "+R;
@@ -2403,9 +2408,15 @@ function setupVoice(d){
   function commit(){
     clearTimeout(timer);timer=null;var t=buf.trim();buf="";if(!t)return;
     var sr=saveQuick(t,true);
-    if(sr==="wait")heard.textContent="Số tiền lớn bất thường, hãy xác nhận trước khi lưu: "+t;
-    else if(sr)heard.textContent="Đã ghi: "+t;
-    else{$("quick").value=t.slice(0,120);applyQuick();heard.textContent="Chưa nghe ra số tiền. Sửa trong ô rồi bấm Lưu khoản này.";}
+    if(sr==="wait")heard.textContent="Nghe được: «"+t+"». Số tiền lớn bất thường, hãy xác nhận trước khi lưu.";
+    else if(sr)heard.textContent="Nghe được: «"+t+"». Đã ghi.";
+    else{
+      /* Nói tên khoản mà chưa có số tiền: vẫn chọn sẵn loại và danh mục, đưa con trỏ vào ô Số tiền. */
+      $("quick").value=t.slice(0,120);applyQuick();
+      var pr=parseQuick(t,userType,true);
+      heard.textContent="Nghe được: «"+t+"» → "+(pr.t==="i"?"Thu":"Chi")+" · "+(CATNAME[pr.c]||"Khác")+". Chưa có số tiền: gõ số tiền rồi bấm Lưu, hoặc bấm Nói và đọc kèm số tiền.";
+      try{$("amount").focus();}catch(e){}
+    }
   }
   d.onPartial(function(e){if(e.text){clearTimeout(timer);timer=null;heard.textContent="Đang nghe: "+buf+" "+e.text;$("quick").value=(buf+" "+e.text).trim().slice(0,120);}});
   d.onFinal(function(e){buf+=e.text;$("quick").value=buf.trim().slice(0,120);clearTimeout(timer);timer=setTimeout(commit,1600);});
