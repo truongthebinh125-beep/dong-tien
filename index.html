@@ -654,7 +654,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
-  <div class="appver">Dòng Tiền · bản 42</div>
+  <div class="appver">Dòng Tiền · bản 43</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -2486,17 +2486,19 @@ function setupVoice(d){
   var useVi=true,mic=$("mic"),heard=$("heard");
   mic.hidden=false;$("kbHint").hidden=true;
   var buf="",timer=null;
-  var empties=0;
+  /* everOk: micro đã từng nghe ra chữ trên máy này → không bao giờ tự bỏ nút micro, chỉ nhắc nói lại.
+     Chỉ khi chưa nghe được lần nào và 3 lần liền không ra chữ thì mới chuyển sang micro bàn phím. */
+  var empties=0,everOk=false;try{everOk=localStorage.getItem("sotien.micok")==="1";}catch(e){}
+  function noText(msg){
+    if(mic.dataset.kb==="1"||!d.onError)return;
+    empties++;
+    if(!everOk&&empties>=3){kbVoice(mic);heard.textContent="Micro của app chưa nghe ra chữ sau 3 lần thử. Bấm Nói rồi dùng micro trên bàn phím iPhone.";}
+    else heard.textContent=msg||"Không nghe thấy gì. Bấm Nói và nói lại gần micro hơn.";
+  }
   function commit(){
     clearTimeout(timer);timer=null;var t=buf.trim();buf="";
-    if(!t){
-      if(mic.dataset.kb==="1"||!d.onError)return;
-      empties++;
-      if(empties>=2){kbVoice(mic);heard.textContent="Micro của trang không nghe được. Bấm Nói rồi dùng micro trên bàn phím iPhone.";}
-      else heard.textContent="Không nghe thấy gì. Bấm Nói và nói lại gần micro hơn.";
-      return;
-    }
-    empties=0;
+    if(!t){noText();return;}
+    empties=0;if(!everOk){everOk=true;try{localStorage.setItem("sotien.micok","1");}catch(e){}}
     var sr=saveQuick(t,true);
     var hl=heardLine(t);
     if(sr==="wait")heard.textContent=hl+". Số tiền lớn bất thường, hãy xác nhận trước khi lưu.";
@@ -2520,7 +2522,8 @@ function setupVoice(d){
   function fail(e){
     var c=e&&e.code;
     if(c==="stopped")return;
-    if(c==="not_granted"){kbVoice(mic);heard.textContent="Trang chưa được dùng micro. Bấm Nói lần nữa rồi bấm micro trên bàn phím iPhone để nói.";}
+    if(c==="no_start"){noText("Micro chưa bật kịp. Bấm Nói lần nữa.");return;}
+    if(c==="not_granted"){if(everOk){heard.textContent="Micro đang bị tắt cho app. Vào Cài đặt iPhone → Safari → Micrô để cho phép, rồi bấm Nói lại.";return;}kbVoice(mic);heard.textContent="Trang chưa được dùng micro. Bấm Nói lần nữa rồi bấm micro trên bàn phím iPhone để nói.";}
     else if(c==="unavailable"){if(useVi){useVi=false;heard.textContent="Chưa nghe được tiếng Việt ở đây. Bấm Nói lần nữa để thử ngôn ngữ mặc định.";}else{kbVoice(mic);heard.textContent="Giọng nói của trang chưa dùng được ở đây. Bấm Nói rồi bấm micro trên bàn phím iPhone.";}}
     else if(c==="rate_limited")heard.textContent="Micro đang bận. Thử lại sau vài giây.";
     else if(c!=="dismissed")heard.textContent="Không nghe được. Thử bấm Nói lần nữa.";
@@ -2536,38 +2539,56 @@ function setupVoice(d){
 /* Nhận giọng nói có sẵn của trình duyệt (Safari trên iPhone: webkitSpeechRecognition), cùng kiểu với dictation của Claude. */
 function webSpeech(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
-  var rec=null,on=false,P=[],F=[],ST=[],ER=[];
+  var rec=null,on=false,cur=null,P=[],F=[],ST=[],ER=[];
   var emit=function(a,e){a.forEach(function(f){try{f(e);}catch(x){}});};
   var MAP={"not-allowed":"not_granted","service-not-allowed":"not_granted","audio-capture":"not_granted","language-not-supported":"unavailable","network":"unavailable","aborted":"stopped","no-speech":"no_speech"};
   return {
     onPartial:function(f){P.push(f);},onFinal:function(f){F.push(f);},onState:function(f){ST.push(f);},onError:function(f){ER.push(f);},
     active:function(){return on;},
-    /* Nghe liên tục (continuous, như bản 30: app cài trên iPhone chỉ trả chữ ở chế độ này), ngừng nói khoảng 1,3 giây thì tự dừng và lưu; tối đa 12 giây.
-       Mỗi lần có kết quả, ghép lại các mảnh bằng mergeSpeech (không nối bừa) để không ra số sai như "50 1.000.000". */
+    /* Nghe liên tục (continuous, như bản 30: app cài trên iPhone chỉ trả chữ ở chế độ này).
+       Mỗi lần bấm Nói là một phiên riêng: phiên cũ bị tháo hết sự kiện và hủy, hẹn giờ của phiên cũ không được dừng phiên mới.
+       Tự dừng khi ngừng nói: 1,8 giây nếu câu đã có số tiền, 3,5 giây nếu chưa (đang nói dở "tiền xăng… năm trăm nghìn"); tối đa 15 giây.
+       Các mảnh chữ được ghép bằng mergeSpeech (không nối bừa) để không ra số sai như "50 1.000.000". */
     start:function(o){return new Promise(function(res,rej){
-      var started=false,finals="",interim="",quiet=null,cap=null;
-      var hush=function(ms){clearTimeout(quiet);quiet=setTimeout(function(){try{rec.stop();}catch(e){}},ms);};
-      try{rec=new SR();}catch(e){rej({code:"unavailable"});return;}
-      rec.lang=o&&o.language==="vi"?"vi-VN":(navigator.language||"vi-VN");rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
-      var wd=setTimeout(function(){if(!started){try{rec.abort();}catch(e){}emit(ST,{state:"idle"});rej({code:"not_granted"});}},2500);
-      rec.onstart=function(){clearTimeout(wd);on=true;started=true;emit(ST,{state:"listening"});res();hush(6000);cap=setTimeout(function(){try{rec.stop();}catch(e){}},12000);};
-      rec.onresult=function(ev){
-        var list=[];for(var i=0;i<ev.results.length;i++)list.push({t:ev.results[i][0].transcript,f:ev.results[i].isFinal});
-        finals=mergeSpeech(list);interim="";
-        if(finals)emit(P,{text:finals});
-        hush(1300);
-      };
-      rec.onerror=function(ev){clearTimeout(wd);var err={code:MAP[ev.error]||"failed"};if(!started)rej(err);else if(err.code==="no_speech")$("heard").textContent="Không nghe thấy gì. Bấm Nói rồi nói gần micro hơn.";else if(err.code!=="stopped")emit(ER,err);};
-      rec.onend=function(){
-        clearTimeout(quiet);clearTimeout(cap);on=false;
-        var txt=(finals+interim).replace(/\s+/g," ").trim();finals=interim="";
-        if(txt)emit(F,{text:txt+" "});
+      /* Phiên trước chưa xong: chốt luôn phần đã nghe được (để không mất), rồi tháo sự kiện và hủy. */
+      if(cur&&!cur.done)cur.finish();
+      if(rec){var old=rec;rec=null;try{old.onstart=old.onresult=old.onerror=old.onend=null;old.abort();}catch(e){}on=false;}
+      var me,started=false,text="",quiet=null,cap=null,wd=null,done=false,force=null,sess={done:false};
+      var live=function(){return rec===me&&!done;};
+      /* Yêu cầu dừng; nếu iPhone không báo "đã dừng" trong 1,5 giây thì tự kết thúc phiên (tránh kẹt, bấm Nói không phản hồi). */
+      var stopMe=function(){if(!live())return;try{me.stop();}catch(e){}clearTimeout(force);force=setTimeout(function(){if(!done){try{me.onend=null;me.abort();}catch(e){}finish();}},1500);};
+      var hush=function(ms){clearTimeout(quiet);quiet=setTimeout(stopMe,ms);};
+      var finish=function(){
+        if(done)return;done=true;sess.done=true;clearTimeout(quiet);clearTimeout(cap);clearTimeout(wd);clearTimeout(force);
+        if(rec===me){rec=null;on=false;}
+        var t=text.replace(/\s+/g," ").trim();text="";
+        if(t)emit(F,{text:t+" "});
         emit(ST,{state:"idle"});
       };
+      try{me=new SR();}catch(e){rej({code:"unavailable"});return;}
+      rec=me;sess.finish=finish;sess.stop=stopMe;cur=sess;
+      me.lang=o&&o.language==="vi"?"vi-VN":(navigator.language||"vi-VN");me.interimResults=true;me.continuous=true;me.maxAlternatives=1;
+      wd=setTimeout(function(){if(live()&&!started){done=true;rec=null;on=false;try{me.abort();}catch(e){}emit(ST,{state:"idle"});rej({code:"no_start"});}},4000);
+      me.onstart=function(){if(!live())return;clearTimeout(wd);on=true;started=true;emit(ST,{state:"listening"});res();hush(7000);cap=setTimeout(stopMe,15000);};
+      me.onresult=function(ev){
+        if(!live())return;
+        var list=[];for(var i=0;i<ev.results.length;i++)list.push({t:ev.results[i][0].transcript,f:ev.results[i].isFinal});
+        text=mergeSpeech(list);
+        if(text)emit(P,{text:text});
+        hush(parseQuick(text,"e",true).amount?1800:3500);
+      };
+      me.onerror=function(ev){
+        if(!live())return;clearTimeout(wd);
+        var err={code:MAP[ev.error]||"failed"};
+        if(!started){done=true;rec=null;on=false;rej(err);return;}
+        if(err.code==="no_speech")$("heard").textContent="Không nghe thấy gì. Bấm Nói rồi nói gần micro hơn.";
+        else if(err.code!=="stopped")emit(ER,err);
+      };
+      me.onend=function(){if(rec!==me&&!started)return;finish();};
       emit(ST,{state:"starting"});
-      try{rec.start();}catch(e){rej({code:"failed"});}
+      try{me.start();}catch(e){done=true;rec=null;rej({code:"failed"});}
     });},
-    stop:function(){try{if(rec)rec.stop();}catch(e){}return Promise.resolve();}
+    stop:function(){if(cur&&!cur.done)cur.stop();return Promise.resolve();}
   };
 }
 /* Không có nhận giọng nói trong trang: nút Nói mở bàn phím ở ô gõ nhanh để dùng micro của bàn phím iPhone. */
