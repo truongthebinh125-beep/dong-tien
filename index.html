@@ -187,10 +187,6 @@ input[type=text],input[type=number],select,.datebtn{width:100%;height:42px;paddi
 
 .quick{display:flex;gap:8px}
 .quick input{border-color:var(--accent)}
-.mic{height:42px;flex:none;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:10px;border:0;background:var(--pop);color:var(--pop-ink);font-weight:600}
-.mic[hidden]{display:none}
-.mic.on{background:var(--bad);color:#fff}
-.mic svg{width:16px;height:16px;fill:currentColor}
 .heard{font-size:13px;color:var(--muted)}
 .heard:empty{display:none}
 
@@ -641,7 +637,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
         <div class="f span2" id="cGroupF"><label class="cap" for="cGroup"><span>Nhóm</span></label><select id="cGroup"></select></div>
         <div class="f span2"><label class="cap" for="cName"><span>Tên</span></label><input type="text" id="cName" maxlength="24" placeholder="Con cái"></div>
         <div class="f span3"><div class="cap"><span id="cColorCap">Màu</span></div><div class="swatches" id="cColors" role="radiogroup" aria-labelledby="cColorCap"></div></div>
-        <div class="f span3"><label class="cap" for="cKeys"><span>Từ khóa nhận ra khi nói hoặc gõ, cách nhau bằng dấu phẩy</span></label><input type="text" id="cKeys" maxlength="160" placeholder="sữa, bỉm, học thêm"></div>
+        <div class="f span3"><label class="cap" for="cKeys"><span>Từ khóa nhận ra khi gõ nhanh, cách nhau bằng dấu phẩy</span></label><input type="text" id="cKeys" maxlength="160" placeholder="sữa, bỉm, học thêm"></div>
         <div class="span3 actions">
           <button class="primary" type="submit" id="cSave">Thêm danh mục</button>
           <button class="ghost" type="button" id="cCancel" hidden>Hủy</button>
@@ -654,7 +650,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
-  <div class="appver">Dòng Tiền · bản 43</div>
+  <div class="appver">Dòng Tiền · bản 44</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -665,16 +661,11 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
     <div class="sheethead"><h2 id="formTitle">Ghi một khoản</h2><button class="primary" type="submit" form="addForm" id="saveTop">Lưu</button><button class="x" type="button" id="sheetClose" aria-label="Đóng bảng ghi">×</button></div>
     <form class="addform" id="addForm" novalidate>
           <div class="f span4">
-            <label class="cap" for="quick"><span>Nói hoặc gõ nhanh, có số tiền là tự lưu</span></label>
+            <label class="cap" for="quick"><span>Gõ nhanh, có số tiền là tự lưu</span></label>
             <div class="quick">
               <input type="text" id="quick" autocomplete="off" maxlength="120" placeholder="Ví dụ: cà phê 45, ăn trưa 60 rồi nhấn Enter">
-              <button type="button" class="mic" id="mic" hidden>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1A7 7 0 0 0 19 12h-2z"/></svg>
-                <span id="micTxt">Nói</span>
-              </button>
             </div>
             <div class="heard" id="heard" aria-live="polite"></div>
-            <div class="heard" id="kbHint">Trên iPhone: bấm micro trên bàn phím để nói câu này.</div>
           </div>
           <div class="f span2">
             <div class="cap"><span>Loại</span></div>
@@ -1163,48 +1154,6 @@ function parseQuick(text,defType,spoken){
   r.note=note?note.charAt(0).toUpperCase()+note.slice(1):"";
   return r;
 }
-/* Ghép các mảnh giọng nói Safari trả về thành một câu.
-   - Mảnh sau bắt đầu bằng mảnh trước, hoặc mảnh trước chưa chốt mà đã có số tiền / cùng chữ đầu: lấy mảnh mới (bản đoán mới nhất).
-   - Mảnh trước chưa chốt, chưa có số tiền và khác chữ đầu ("thu nhập mờ mờ ô" rồi "5 triệu"): nối lại để không mất danh mục.
-   - Mảnh sau chỉ là đơn vị ("1.000.000", "1 triệu", "triệu"): gắn vào số trước đó ("50" + "1.000.000" → "50 triệu").
-   - Hai mảnh đều có số tiền: mảnh sau là bản chép lại, lấy mảnh sau.
-   - Còn lại (ví dụ "cà phê" rồi "45 nghìn"): nối lại. */
-/* Chữ hiển thị cho người dùng: sửa các kiểu Safari chép "triệu" thành số ("501.000.000" → "50 triệu",
-   "sáu mươi triệu 1000.000" → "sáu mươi triệu"). Chỉ để hiện cho dễ đọc; số tiền vẫn do parseQuick tính. */
-function speechClean(t){
-  return String(t||"").replace(/(^|\s)(\d{2,3})1\.000\.000\.000(?![\d.,])/g,"$1$2 tỷ")
-    .replace(/(^|\s)(\d{2,3})1\.000\.000(?![\d.,])/g,"$1$2 triệu")
-    .replace(/(triệu|tỷ|tỉ)\s+1\.?000\.000(?:\.000)?(?![\d.,])/gi,"$1")
-    .replace(/(\d+) 1\.?000\.000\.000(?![\d.,])/g,"$1 tỷ").replace(/(\d+) 1\.?000\.000(?![\d.,])/g,"$1 triệu")
-    .replace(/\s+/g," ").trim();
-}
-/* Dòng báo kết quả: chữ đã làm sạch và số tiền app hiểu. */
-function heardLine(t){
-  var r=parseQuick(t,userType,true),c=speechClean(t);
-  /* Giống lúc lưu: chỉ nói số tiền thì dùng danh mục đang chọn trong bảng. */
-  var cc=$("cat").value,ct=$("typeI").checked?"i":"e";if(!r.hit&&r.t===ct&&cc&&CATNAME[cc])r.c=cc;
-  return "Nghe được: «"+c+"»"+(r.amount?" → "+exact(r.amount)+" · "+(r.t==="i"?"Thu":"Chi")+" · "+(CATNAME[r.c]||"Khác")+(r.date&&r.date!==TODAY?" · ngày "+(+r.date.slice(8))+"/"+(+r.date.slice(5,7))+(r.date.slice(0,4)!==TODAY.slice(0,4)?"/"+r.date.slice(0,4):""):""):"");
-}
-function mergeSpeech(list){
-  var T="",Tf=false,norm=function(x){return x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");};
-  var amt=function(x){return parseQuick(x,"e",true).amount||0;};
-  var firstWord=function(x){return norm(String(x).split(" ")[0]);};
-  var numOnly=function(x){return String(x).toLowerCase().split(/\s+/).every(function(w){return /^[\d.,]+$/.test(w)||Object.prototype.hasOwnProperty.call(NUMW,w)||/^(mười|mươi|trăm|nghìn|ngàn|triệu|tỷ|tỉ|rưỡi|linh|lẻ|đồng)$/.test(w);});};
-  list.forEach(function(r){
-    var R=String(r.t||"").replace(/\s+/g," ").trim();if(!R)return;
-    if(!T){T=R;Tf=!!r.f;return;}
-    var nT=norm(T),nR=norm(R),u=R.toLowerCase().replace(/^1\.?000\.000\.000$/,"tỷ").replace(/^1\.?000\.000$/,"triệu").match(/^(?:1|một)?\s*(1\.000\.000\.000|1\.000\.000|1\.000|tỷ|tỉ|triệu|nghìn|ngàn)$/);
-    if(u&&/(\d|mươi|trăm|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|lăm)$/i.test(T)){
-      var unit={"1.000.000.000":"tỷ","1.000.000":"triệu","1.000":"nghìn","tỉ":"tỷ","ngàn":"nghìn"}[u[1]]||u[1];T=T+" "+unit;
-    }else if(nR.indexOf(nT)===0)T=R;
-    else if(!Tf&&(amt(T)||numOnly(T)||firstWord(T)===firstWord(R)))T=R;
-    else if(nT.indexOf(nR)>=0){}
-    else if(amt(T)&&amt(R))T=R;
-    else T=T+" "+R;
-    Tf=!!r.f;
-  });
-  return T;
-}
 var userType="e",quickDate=false;
 function setType(t){(t==="i"?$("typeI"):$("typeE")).checked=true;fillCats($("cat"),t);}
 function applyQuick(){
@@ -1275,14 +1224,14 @@ $("guardNo").addEventListener("click",function(){closeGuard(false);});
 $("guardBg").addEventListener("click",function(){closeGuard(false);});
 function saveQuick(text,spoken,checked){
   var items=splitQuick(text,spoken);if(!items.length)return false;
-  /* Chỉ nói số tiền: lấy danh mục đang chọn trong bảng (cùng loại thu/chi) thay vì Khác. */
+  /* Chỉ gõ số tiền: lấy danh mục đang chọn trong bảng (cùng loại thu/chi) thay vì Khác. */
   var cc=$("cat").value,ct=$("typeI").checked?"i":"e";
   items.forEach(function(r){if(!r.hit&&r.t===ct&&cc&&CATNAME[cc])r.c=cc;});
   if(!checked){
     var odd=items.map(function(r){return {t:r.t,c:r.c,a:r.amount,reason:oddReason(r.t,r.c,r.amount)};}).filter(function(x){return x.reason;});
     if(odd.length){
-      askGuard(odd,function(){var hl=spoken?heardLine(text):"";if(saveQuick(text,spoken,true)===true&&spoken)$("heard").textContent=hl+". Đã ghi.";},
-        function(){$("quick").value=(spoken?speechClean(text):text).slice(0,120);applyQuick();$("heard").textContent="Sửa số tiền rồi bấm Lưu khoản này.";$("amount").focus();});
+      askGuard(odd,function(){saveQuick(text,spoken,true);},
+        function(){$("quick").value=text.slice(0,120);applyQuick();$("heard").textContent="Sửa số tiền rồi bấm Lưu khoản này.";$("amount").focus();});
       return "wait";
     }
   }
@@ -2480,163 +2429,6 @@ $("copyCsv").addEventListener("click",function(){
   try{navigator.clipboard.writeText(csv).then(function(){toast("Đã chép "+(rows.length-1)+" dòng. Dán vào Excel hoặc Google Sheets.");},function(){toast("Trình duyệt không cho chép. Hãy thử lại.");});}
   catch(e){toast("Trình duyệt không cho chép. Hãy thử lại.");}
 });
-
-/* ---------- Giọng nói ---------- */
-function setupVoice(d){
-  var useVi=true,mic=$("mic"),heard=$("heard");
-  mic.hidden=false;$("kbHint").hidden=true;
-  var buf="",timer=null;
-  /* everOk: micro đã từng nghe ra chữ trên máy này → không bao giờ tự bỏ nút micro, chỉ nhắc nói lại.
-     Chỉ khi chưa nghe được lần nào và 3 lần liền không ra chữ thì mới chuyển sang micro bàn phím. */
-  var empties=0,everOk=false;try{everOk=localStorage.getItem("sotien.micok")==="1";}catch(e){}
-  function noText(msg){
-    if(mic.dataset.kb==="1"||!d.onError)return;
-    empties++;
-    if(!everOk&&empties>=3){kbVoice(mic);heard.textContent="Micro của app chưa nghe ra chữ sau 3 lần thử. Bấm Nói rồi dùng micro trên bàn phím iPhone.";}
-    else heard.textContent=msg||"Không nghe thấy gì. Bấm Nói và nói lại gần micro hơn.";
-  }
-  function commit(){
-    clearTimeout(timer);timer=null;var t=buf.trim();buf="";
-    if(!t){noText();return;}
-    empties=0;if(!everOk){everOk=true;try{localStorage.setItem("sotien.micok","1");}catch(e){}}
-    var sr=saveQuick(t,true);
-    var hl=heardLine(t);
-    if(sr==="wait")heard.textContent=hl+". Số tiền lớn bất thường, hãy xác nhận trước khi lưu.";
-    else if(sr)heard.textContent=hl+". Đã ghi.";
-    else{
-      /* Nói tên khoản mà chưa có số tiền: vẫn chọn sẵn loại và danh mục, đưa con trỏ vào ô Số tiền. */
-      $("quick").value=speechClean(t).slice(0,120);applyQuick();
-      var pr=parseQuick(t,userType,true);
-      heard.textContent="Nghe được: «"+speechClean(t)+"» → "+(pr.t==="i"?"Thu":"Chi")+" · "+(CATNAME[pr.c]||"Khác")+". Chưa có số tiền: gõ số tiền rồi bấm Lưu, hoặc bấm Nói và đọc kèm số tiền.";
-      try{$("amount").focus();}catch(e){}
-    }
-  }
-  d.onPartial(function(e){if(e.text){clearTimeout(timer);timer=null;var cl=speechClean((buf+" "+e.text).trim());heard.textContent="Đang nghe: "+cl;$("quick").value=cl.slice(0,120);}});
-  d.onFinal(function(e){buf+=e.text;$("quick").value=speechClean(buf).slice(0,120);clearTimeout(timer);timer=setTimeout(commit,1600);});
-  d.onState(function(e){
-    var on=e.state==="listening"||e.state==="starting";
-    mic.classList.toggle("on",on);$("micTxt").textContent=on?"Dừng":"Nói";
-    if(e.state==="listening")heard.textContent="Đang nghe… Nói số tiền, ví dụ: năm trăm nghìn, hai triệu, cà phê bốn mươi lăm nghìn.";
-    if(e.state==="idle")commit();
-  });
-  function fail(e){
-    var c=e&&e.code;
-    if(c==="stopped")return;
-    if(c==="no_start"){noText("Micro chưa bật kịp. Bấm Nói lần nữa.");return;}
-    if(c==="not_granted"){if(everOk){heard.textContent="Micro đang bị tắt cho app. Vào Cài đặt iPhone → Safari → Micrô để cho phép, rồi bấm Nói lại.";return;}kbVoice(mic);heard.textContent="Trang chưa được dùng micro. Bấm Nói lần nữa rồi bấm micro trên bàn phím iPhone để nói.";}
-    else if(c==="unavailable"){if(useVi){useVi=false;heard.textContent="Chưa nghe được tiếng Việt ở đây. Bấm Nói lần nữa để thử ngôn ngữ mặc định.";}else{kbVoice(mic);heard.textContent="Giọng nói của trang chưa dùng được ở đây. Bấm Nói rồi bấm micro trên bàn phím iPhone.";}}
-    else if(c==="rate_limited")heard.textContent="Micro đang bận. Thử lại sau vài giây.";
-    else if(c!=="dismissed")heard.textContent="Không nghe được. Thử bấm Nói lần nữa.";
-  }
-  if(d.onError)d.onError(fail);
-  mic.addEventListener("click",function(){
-    if(mic.dataset.kb==="1")return;
-    if(d.active()){d.stop().catch(function(){});return;}
-    $("quick").value="";buf="";
-    d.start(useVi?{language:"vi"}:undefined).catch(fail);
-  });
-}
-/* Nhận giọng nói có sẵn của trình duyệt (Safari trên iPhone: webkitSpeechRecognition), cùng kiểu với dictation của Claude. */
-function webSpeech(){
-  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
-  var rec=null,on=false,cur=null,P=[],F=[],ST=[],ER=[];
-  var emit=function(a,e){a.forEach(function(f){try{f(e);}catch(x){}});};
-  var MAP={"not-allowed":"not_granted","service-not-allowed":"not_granted","audio-capture":"not_granted","language-not-supported":"unavailable","network":"unavailable","aborted":"stopped","no-speech":"no_speech"};
-  return {
-    onPartial:function(f){P.push(f);},onFinal:function(f){F.push(f);},onState:function(f){ST.push(f);},onError:function(f){ER.push(f);},
-    active:function(){return on;},
-    /* Nghe liên tục (continuous, như bản 30: app cài trên iPhone chỉ trả chữ ở chế độ này).
-       Mỗi lần bấm Nói là một phiên riêng: phiên cũ bị tháo hết sự kiện và hủy, hẹn giờ của phiên cũ không được dừng phiên mới.
-       Tự dừng khi ngừng nói: 1,8 giây nếu câu đã có số tiền, 3,5 giây nếu chưa (đang nói dở "tiền xăng… năm trăm nghìn"); tối đa 15 giây.
-       Các mảnh chữ được ghép bằng mergeSpeech (không nối bừa) để không ra số sai như "50 1.000.000". */
-    start:function(o){return new Promise(function(res,rej){
-      /* Phiên trước chưa xong: chốt luôn phần đã nghe được (để không mất), rồi tháo sự kiện và hủy. */
-      if(cur&&!cur.done)cur.finish();
-      if(rec){var old=rec;rec=null;try{old.onstart=old.onresult=old.onerror=old.onend=null;old.abort();}catch(e){}on=false;}
-      var me,started=false,text="",quiet=null,cap=null,wd=null,done=false,force=null,sess={done:false};
-      var live=function(){return rec===me&&!done;};
-      /* Yêu cầu dừng; nếu iPhone không báo "đã dừng" trong 1,5 giây thì tự kết thúc phiên (tránh kẹt, bấm Nói không phản hồi). */
-      var stopMe=function(){if(!live())return;try{me.stop();}catch(e){}clearTimeout(force);force=setTimeout(function(){if(!done){try{me.onend=null;me.abort();}catch(e){}finish();}},1500);};
-      var hush=function(ms){clearTimeout(quiet);quiet=setTimeout(stopMe,ms);};
-      var finish=function(){
-        if(done)return;done=true;sess.done=true;clearTimeout(quiet);clearTimeout(cap);clearTimeout(wd);clearTimeout(force);
-        if(rec===me){rec=null;on=false;}
-        var t=text.replace(/\s+/g," ").trim();text="";
-        if(t)emit(F,{text:t+" "});
-        emit(ST,{state:"idle"});
-      };
-      try{me=new SR();}catch(e){rej({code:"unavailable"});return;}
-      rec=me;sess.finish=finish;sess.stop=stopMe;cur=sess;
-      me.lang=o&&o.language==="vi"?"vi-VN":(navigator.language||"vi-VN");me.interimResults=true;me.continuous=true;me.maxAlternatives=1;
-      wd=setTimeout(function(){if(live()&&!started){done=true;rec=null;on=false;try{me.abort();}catch(e){}emit(ST,{state:"idle"});rej({code:"no_start"});}},4000);
-      me.onstart=function(){if(!live())return;clearTimeout(wd);on=true;started=true;emit(ST,{state:"listening"});res();hush(7000);cap=setTimeout(stopMe,15000);};
-      me.onresult=function(ev){
-        if(!live())return;
-        var list=[];for(var i=0;i<ev.results.length;i++)list.push({t:ev.results[i][0].transcript,f:ev.results[i].isFinal});
-        text=mergeSpeech(list);
-        if(text)emit(P,{text:text});
-        hush(parseQuick(text,"e",true).amount?1800:3500);
-      };
-      me.onerror=function(ev){
-        if(!live())return;clearTimeout(wd);
-        var err={code:MAP[ev.error]||"failed"};
-        if(!started){done=true;rec=null;on=false;rej(err);return;}
-        if(err.code==="no_speech")$("heard").textContent="Không nghe thấy gì. Bấm Nói rồi nói gần micro hơn.";
-        else if(err.code!=="stopped")emit(ER,err);
-      };
-      me.onend=function(){if(rec!==me&&!started)return;finish();};
-      emit(ST,{state:"starting"});
-      try{me.start();}catch(e){done=true;rec=null;rej({code:"failed"});}
-    });},
-    stop:function(){if(cur&&!cur.done)cur.stop();return Promise.resolve();}
-  };
-}
-/* Không có nhận giọng nói trong trang: nút Nói mở bàn phím ở ô gõ nhanh để dùng micro của bàn phím iPhone. */
-/* Không dùng được nhận giọng nói trong trang (app cài ở màn hình chính iPhone không cho, hoặc trình duyệt không có):
-   nút Nói mở bàn phím ở ô gõ nhanh để dùng micro của bàn phím iPhone. Chữ đọc vào (không phải gõ từng chữ) được tự lưu
-   khi ngừng nói khoảng 2 giây và câu đã có số tiền. */
-function kbVoice(mic){
-  /* Đổi nút Nói thành nhãn gắn với ô gõ nhanh: chạm vào là iPhone tự mở bàn phím (chắc chắn hơn gọi focus bằng mã). */
-  if(mic.tagName!=="LABEL"){
-    var lab=document.createElement("label");lab.className="mic";lab.id="mic";lab.htmlFor="quick";lab.setAttribute("role","button");
-    lab.innerHTML=mic.innerHTML;mic.parentNode.replaceChild(lab,mic);mic=lab;
-  }
-  mic.hidden=false;mic.dataset.kb="1";mic.classList.remove("on");$("micTxt").textContent="Nói";
-  $("kbHint").hidden=false;$("kbHint").textContent="Micro của app chưa nghe được trên máy này. Bấm Nói để mở bàn phím, rồi bấm nút micro 🎤 ở hàng dưới cùng của bàn phím (góc phải) và đọc, ví dụ: tiền xăng năm trăm nghìn. Ngừng nói khoảng 2 giây là app tự lưu. Không thấy nút micro: vào Cài đặt → Cài đặt chung → Bàn phím → bật Đọc chính tả.";
-  if(mic.dataset.kbBound)return;mic.dataset.kbBound="1";
-  var q=$("quick"),heard=$("heard"),prev="",dict=false,tmr=null,lastText="",lastAt=0;
-  mic.addEventListener("click",function(){
-    if(mic.dataset.kb!=="1")return;
-    q.focus();try{q.setSelectionRange(q.value.length,q.value.length);}catch(e){}
-    heard.textContent="Bàn phím đã mở: bấm nút micro 🎤 ở hàng dưới cùng của bàn phím (góc phải) rồi đọc khoản chi.";
-  });
-  q.addEventListener("input",function(e){
-    if(mic.dataset.kb!=="1")return;
-    var v=q.value,grew=v.length-prev.length,d=(e&&e.data)||"",it=(e&&e.inputType)||"";
-    if(!v.trim())dict=false;
-    else if(d.length>=3||grew>=3||/Replacement|Dictation/i.test(it))dict=true;
-    prev=v;clearTimeout(tmr);
-    if(!dict)return;
-    heard.textContent=heardLine(v.trim())+". Ngừng nói khoảng 2 giây là app tự lưu.";
-    tmr=setTimeout(function(){
-      var t=q.value.trim();if(!t)return;
-      if(t===lastText&&Date.now()-lastAt<8000){q.value="";prev="";dict=false;return;}
-      var r=parseQuick(t,userType,true);
-      if(!r.amount){heard.textContent="Nghe được: «"+t+"» → "+(r.t==="i"?"Thu":"Chi")+" · "+(CATNAME[r.c]||"Khác")+". Chưa có số tiền: đọc tiếp số tiền.";return;}
-      dict=false;prev="";lastText=t;lastAt=Date.now();
-      var sr=saveQuick(t,true);
-      try{q.blur();}catch(x){}
-      if(sr==="wait")heard.textContent=heardLine(t)+". Số tiền lớn bất thường, hãy xác nhận trước khi lưu.";
-      else if(sr)heard.textContent=heardLine(t)+". Đã ghi. Bấm Nói để ghi khoản tiếp theo.";
-    },2000);
-  });
-}
-if(window.claude&&typeof window.claude.use==="function"){
-  window.claude.use("dictation").then(function(d){if(d)setupVoice(d);else{var w=webSpeech();if(w)setupVoice(w);else kbVoice($("mic"));}}).catch(function(){var w=webSpeech();if(w)setupVoice(w);else kbVoice($("mic"));});
-}else{
-  /* Nghe trực tiếp ở cả Safari và app cài. Chỉ khi micro không trả chữ (2 lần liền) hoặc không bật được thì mới chuyển sang micro bàn phím. */
-  var ws=webSpeech();if(ws)setupVoice(ws);else kbVoice($("mic"));
-}
 
 window.addEventListener("resize",function(){requestAnimationFrame(fitAll);});
 /* ---------- Riêng cho bản app web ---------- */
