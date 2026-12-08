@@ -654,7 +654,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
-  <div class="appver">Dòng Tiền · bản 35</div>
+  <div class="appver">Dòng Tiền · bản 36</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -1192,8 +1192,12 @@ function typicalOf(t,c,exId){
   var v=[];Object.keys(S.months).forEach(function(ym){(S.months[ym]||[]).forEach(function(x){if(x.t===t&&x.c===c&&x.id!==exId&&x.a>0)v.push(x.a);});});
   if(v.length<5)return 0;v.sort(function(a,b){return a-b;});return v[Math.floor(v.length/2)];
 }
+/* Mốc riêng theo danh mục: Thu nhập phụ chỉ hỏi lại từ 500 tr (không xét "gấp 10 lần mức thường"). Các danh mục khác giữ 50 tr. */
+var GUARD_CAT={"i:phu":500000000};
 function oddReason(t,c,a,exId){
   var m=typicalOf(t,c,exId),usual=m?" Thường mỗi lần bạn "+(t==="i"?"thu ":"chi ")+"khoảng "+money(m)+".":"";
+  var own=GUARD_CAT[t+":"+c];
+  if(own)return a>=own?"Khoản này từ "+money(own)+" trở lên."+usual:null;
   if(m&&a>=1000000&&a>=m*10)return "Gấp khoảng "+nf.format(Math.round(a/m))+" lần mức thường."+usual;
   if(a>=GUARD_MAX)return "Khoản này từ 50 tr trở lên."+usual;
   return null;
