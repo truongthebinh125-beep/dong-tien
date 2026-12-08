@@ -654,7 +654,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
-  <div class="appver">Dòng Tiền · bản 37</div>
+  <div class="appver">Dòng Tiền · bản 39</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -1089,6 +1089,12 @@ function parseQuick(text,defType,spoken){
   s=" "+wordsToDigits(s.trim())+" ";
   /* Chuẩn hóa cách máy chép giọng nói: "1 500 000" → 1500000, "5 trăm nghìn" → 500 nghìn, "nửa triệu" → 0,5 triệu, "tỉ" → "tỷ". */
   s=s.replace(/[\u00a0\u202f]/g," ").replace(/ tỉ(?= )/g," tỷ").replace(/ nửa (triệu|tr|củ|tỷ)(?= )/g," 0,5 $1");
+  /* Safari trên iPhone đôi khi chép "triệu" thành "1.000.000" dính liền số trước hoặc sai dấu chấm:
+     "năm mươi triệu" → "501.000.000", "triệu" → "1000.000". Chỉ áp dụng cho giọng nói (gõ tay 501.000.000 vẫn là 501 tr). */
+  if(spoken){
+    s=s.replace(/(^|\s)(\d{2,3})1\.000\.000\.000(?![\d.,])/g,"$1$2 tỷ").replace(/(^|\s)(\d{2,3})1\.000\.000(?![\d.,])/g,"$1$2 triệu");
+    s=s.replace(/(\d{4,})((?:\.\d{3})+)(?![\d.,])/g,function(x){return nf.format(parseInt(x.replace(/\./g,""),10));});
+  }
   /* Cả câu chỉ là một số viết cách: "1 500 000" → 1500000. */
   s=s.replace(/^ (\d{1,3})((?: \d{3})+)đ? $/,function(x,b,c){return " "+b+c.replace(/ /g,"")+"đ ";});
   /* Máy chép "năm mươi triệu" thành "50 1.000.000" hoặc "50 1 triệu": số đứng trước "1 đơn vị" là hệ số nhân. */
@@ -1148,7 +1154,7 @@ function mergeSpeech(list){
   list.forEach(function(r){
     var R=String(r.t||"").replace(/\s+/g," ").trim();if(!R)return;
     if(!T){T=R;Tf=!!r.f;return;}
-    var nT=norm(T),nR=norm(R),u=R.toLowerCase().match(/^(?:1|một)?\s*(1\.000\.000\.000|1\.000\.000|1\.000|tỷ|tỉ|triệu|nghìn|ngàn)$/);
+    var nT=norm(T),nR=norm(R),u=R.toLowerCase().replace(/^1\.?000\.000\.000$/,"tỷ").replace(/^1\.?000\.000$/,"triệu").match(/^(?:1|một)?\s*(1\.000\.000\.000|1\.000\.000|1\.000|tỷ|tỉ|triệu|nghìn|ngàn)$/);
     if(u&&/(\d|mươi|trăm|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|lăm)$/i.test(T)){
       var unit={"1.000.000.000":"tỷ","1.000.000":"triệu","1.000":"nghìn","tỉ":"tỷ","ngàn":"nghìn"}[u[1]]||u[1];T=T+" "+unit;
     }else if(nR.indexOf(nT)===0)T=R;
@@ -2503,14 +2509,15 @@ function webSpeech(){
       var hush=function(ms){clearTimeout(quiet);quiet=setTimeout(function(){try{rec.stop();}catch(e){}},ms);};
       try{rec=new SR();}catch(e){rej({code:"unavailable"});return;}
       rec.lang=o&&o.language==="vi"?"vi-VN":(navigator.language||"vi-VN");rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
-      rec.onstart=function(){on=true;started=true;emit(ST,{state:"listening"});res();hush(6000);cap=setTimeout(function(){try{rec.stop();}catch(e){}},12000);};
+      var wd=setTimeout(function(){if(!started){try{rec.abort();}catch(e){}emit(ST,{state:"idle"});rej({code:"not_granted"});}},2500);
+      rec.onstart=function(){clearTimeout(wd);on=true;started=true;emit(ST,{state:"listening"});res();hush(6000);cap=setTimeout(function(){try{rec.stop();}catch(e){}},12000);};
       rec.onresult=function(ev){
         var list=[];for(var i=0;i<ev.results.length;i++)list.push({t:ev.results[i][0].transcript,f:ev.results[i].isFinal});
         finals=mergeSpeech(list);interim="";
         if(finals)emit(P,{text:finals});
         hush(1300);
       };
-      rec.onerror=function(ev){var err={code:MAP[ev.error]||"failed"};if(!started)rej(err);else if(err.code==="no_speech")$("heard").textContent="Không nghe thấy gì. Bấm Nói rồi nói gần micro hơn.";else if(err.code!=="stopped")emit(ER,err);};
+      rec.onerror=function(ev){clearTimeout(wd);var err={code:MAP[ev.error]||"failed"};if(!started)rej(err);else if(err.code==="no_speech")$("heard").textContent="Không nghe thấy gì. Bấm Nói rồi nói gần micro hơn.";else if(err.code!=="stopped")emit(ER,err);};
       rec.onend=function(){
         clearTimeout(quiet);clearTimeout(cap);on=false;
         var txt=(finals+interim).replace(/\s+/g," ").trim();finals=interim="";
@@ -2528,6 +2535,11 @@ function webSpeech(){
    nút Nói mở bàn phím ở ô gõ nhanh để dùng micro của bàn phím iPhone. Chữ đọc vào (không phải gõ từng chữ) được tự lưu
    khi ngừng nói khoảng 2 giây và câu đã có số tiền. */
 function kbVoice(mic){
+  /* Đổi nút Nói thành nhãn gắn với ô gõ nhanh: chạm vào là iPhone tự mở bàn phím (chắc chắn hơn gọi focus bằng mã). */
+  if(mic.tagName!=="LABEL"){
+    var lab=document.createElement("label");lab.className="mic";lab.id="mic";lab.htmlFor="quick";lab.setAttribute("role","button");
+    lab.innerHTML=mic.innerHTML;mic.parentNode.replaceChild(lab,mic);mic=lab;
+  }
   mic.hidden=false;mic.dataset.kb="1";mic.classList.remove("on");$("micTxt").textContent="Nói";
   $("kbHint").hidden=false;$("kbHint").textContent="Bấm Nói, rồi bấm biểu tượng micro trên bàn phím iPhone và đọc khoản chi, ví dụ: tiền xăng năm trăm nghìn. Ngừng nói khoảng 2 giây là app tự lưu.";
   if(mic.dataset.kbBound)return;mic.dataset.kbBound="1";
