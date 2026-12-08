@@ -2352,19 +2352,57 @@ function setupVoice(d){
   function fail(e){
     var c=e&&e.code;
     if(c==="stopped")return;
-    if(c==="not_granted")heard.textContent="Micro đang tắt cho trang này. Bạn vẫn gõ được vào ô bên trên.";
-    else if(c==="unavailable"){if(useVi){useVi=false;heard.textContent="Chưa nghe được tiếng Việt ở đây. Bấm Nói lần nữa để thử ngôn ngữ mặc định.";}else{mic.hidden=true;heard.textContent="Giọng nói chưa dùng được ở đây. Bạn vẫn gõ được vào ô bên trên.";}}
+    if(c==="not_granted"){kbVoice(mic);heard.textContent="Trang chưa được dùng micro. Bấm Nói lần nữa rồi bấm micro trên bàn phím iPhone để nói.";}
+    else if(c==="unavailable"){if(useVi){useVi=false;heard.textContent="Chưa nghe được tiếng Việt ở đây. Bấm Nói lần nữa để thử ngôn ngữ mặc định.";}else{kbVoice(mic);heard.textContent="Giọng nói của trang chưa dùng được ở đây. Bấm Nói rồi bấm micro trên bàn phím iPhone.";}}
     else if(c==="rate_limited")heard.textContent="Micro đang bận. Thử lại sau vài giây.";
     else if(c!=="dismissed")heard.textContent="Không nghe được. Thử bấm Nói lần nữa.";
   }
+  if(d.onError)d.onError(fail);
   mic.addEventListener("click",function(){
+    if(mic.dataset.kb==="1")return;
     if(d.active()){d.stop().catch(function(){});return;}
     $("quick").value="";buf="";
     d.start(useVi?{language:"vi"}:undefined).catch(fail);
   });
 }
+/* Nhận giọng nói có sẵn của trình duyệt (Safari trên iPhone: webkitSpeechRecognition), cùng kiểu với dictation của Claude. */
+function webSpeech(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  var rec=null,on=false,P=[],F=[],ST=[],ER=[];
+  var emit=function(a,e){a.forEach(function(f){try{f(e);}catch(x){}});};
+  var MAP={"not-allowed":"not_granted","service-not-allowed":"not_granted","audio-capture":"not_granted","language-not-supported":"unavailable","network":"unavailable","aborted":"stopped","no-speech":"no_speech"};
+  return {
+    onPartial:function(f){P.push(f);},onFinal:function(f){F.push(f);},onState:function(f){ST.push(f);},onError:function(f){ER.push(f);},
+    active:function(){return on;},
+    start:function(o){return new Promise(function(res,rej){
+      var started=false;
+      try{rec=new SR();}catch(e){rej({code:"unavailable"});return;}
+      rec.lang=o&&o.language==="vi"?"vi-VN":(navigator.language||"vi-VN");rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+      rec.onstart=function(){on=true;started=true;emit(ST,{state:"listening"});res();};
+      rec.onresult=function(ev){
+        var interim="";
+        for(var i=ev.resultIndex;i<ev.results.length;i++){var r=ev.results[i];if(r.isFinal)emit(F,{text:r[0].transcript+" "});else interim+=r[0].transcript;}
+        if(interim)emit(P,{text:interim});
+      };
+      rec.onerror=function(ev){var err={code:MAP[ev.error]||"failed"};if(!started)rej(err);else if(err.code==="no_speech")$("heard").textContent="Không nghe thấy gì. Bấm Nói rồi nói gần micro hơn.";else emit(ER,err);};
+      rec.onend=function(){on=false;emit(ST,{state:"idle"});};
+      emit(ST,{state:"starting"});
+      try{rec.start();}catch(e){rej({code:"failed"});}
+    });},
+    stop:function(){try{if(rec)rec.stop();}catch(e){}return Promise.resolve();}
+  };
+}
+/* Không có nhận giọng nói trong trang: nút Nói mở bàn phím ở ô gõ nhanh để dùng micro của bàn phím iPhone. */
+function kbVoice(mic){
+  mic.hidden=false;mic.dataset.kb="1";mic.classList.remove("on");$("micTxt").textContent="Nói";
+  $("kbHint").hidden=false;$("kbHint").textContent="Bấm Nói, rồi bấm biểu tượng micro trên bàn phím iPhone và đọc khoản chi, ví dụ: cà phê 45 nghìn.";
+  if(mic.dataset.kbBound)return;mic.dataset.kbBound="1";
+  mic.addEventListener("click",function(){if(mic.dataset.kb!=="1")return;var q=$("quick");q.focus();try{q.setSelectionRange(q.value.length,q.value.length);}catch(e){}$("heard").textContent="Bấm micro trên bàn phím rồi nói. Nói xong bấm Enter để lưu.";});
+}
 if(window.claude&&typeof window.claude.use==="function"){
-  window.claude.use("dictation").then(function(d){if(d)setupVoice(d);}).catch(function(){});
+  window.claude.use("dictation").then(function(d){if(d)setupVoice(d);else{var w=webSpeech();if(w)setupVoice(w);else kbVoice($("mic"));}}).catch(function(){var w=webSpeech();if(w)setupVoice(w);else kbVoice($("mic"));});
+}else{
+  var ws=webSpeech();if(ws)setupVoice(ws);else kbVoice($("mic"));
 }
 
 window.addEventListener("resize",function(){requestAnimationFrame(fitAll);});
