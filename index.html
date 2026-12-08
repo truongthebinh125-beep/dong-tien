@@ -654,7 +654,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
-  <div class="appver">Dòng Tiền · bản 40</div>
+  <div class="appver">Dòng Tiền · bản 42</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -1025,7 +1025,7 @@ function wordsToDigits(s){
       j++;
     }
     var next=t[j]||"",prev=out[out.length-1]||"";
-    if(any&&(strong||UNITRE.test(next)||/^(triệu|tr|củ|tỷ|tỉ)$/.test(prev))){out.push(String(total+(cur||0)));i=j;}
+    if(any&&(strong||UNITRE.test(next)||/^(triệu|tr|củ|tỷ|tỉ|ngày|mùng|mồng|tháng)$/.test(prev))){out.push(String(total+(cur||0)));i=j;}
     else{out.push(t[i]);i++;}
   }
   return out.join(" ");
@@ -1070,6 +1070,24 @@ var BASE_KEYS=[
 /* Đưa dấu thanh kiểu cũ về một kiểu (khoẻ → khỏe, hoá → hóa, thuỷ → thủy) để so khớp từ khóa. */
 var VI_TONE={"oá":"óa","oà":"òa","oả":"ỏa","oã":"õa","oạ":"ọa","oé":"óe","oè":"òe","oẻ":"ỏe","oẽ":"õe","oẹ":"ọe","uý":"úy","uỳ":"ùy","uỷ":"ủy","uỹ":"ũy","uỵ":"ụy"};
 function viNorm(x){return String(x).normalize("NFC").replace(/(?<!\p{L})(\p{L}*?)(o[áàảãạéèẻẽẹ]|u[ýỳỷỹỵ])(?!\p{L})/gu,function(m,pre,v){return /q$/.test(pre)&&v.charAt(0)==="u"?m:pre+(VI_TONE[v]||v);});}
+/* Đổi "ngày D [tháng M] [năm Y]" thành ngày cụ thể. Không nói tháng: ngày chưa tới trong tháng này thì hiểu là tháng trước
+   (ghi sổ thường là khoản đã xảy ra; ví dụ hôm nay 8/12, nói "ngày 15" là 15/11). Nói tháng mà tháng đó còn ở xa phía trước thì hiểu là năm trước. */
+function spokenDay(d,m,y){
+  if(!(d>=1&&d<=31))return null;
+  var y0=NOW.getFullYear(),m0=NOW.getMonth()+1,Y,M;
+  if(y&&y<100)y+=2000;
+  if(m){
+    if(!(m>=1&&m<=12))return null;
+    Y=y||y0;M=m;
+    if(!y&&(Y*12+M)>(y0*12+m0+1))Y--;
+  }else{
+    Y=y||y0;M=m0;
+    if(!y&&d>NOW.getDate()){M--;if(M<1){M=12;Y--;}}
+    for(var k=0;k<3&&d>new Date(Y,M,0).getDate();k++){M--;if(M<1){M=12;Y--;}}
+  }
+  if(d>new Date(Y,M,0).getDate())return null;
+  return isoDate(new Date(Y,M-1,d));
+}
 function parseQuick(text,defType,spoken){
   var s=" "+viNorm(text.toLowerCase()).replace(/[.,!?;:]+(?=\s|$)/g," ").replace(/₫|\$|vnđ|vnd/g," ").replace(/\s+/g," ").trim()+" ";
   /* "MMO" khi đọc thành tiếng có thể bị chép thành "m m o", "M M Ô", "m.m.o", "M&O", "em em ô", "em mờ ô", "mờ mờ ô".
@@ -1087,6 +1105,9 @@ function parseQuick(text,defType,spoken){
   else if(s.indexOf(" hôm qua ")>=0){r.date=shiftDay(-1);s=s.replace(" hôm qua "," ");}
   else if(s.indexOf(" hôm nay ")>=0){r.date=TODAY;s=s.replace(" hôm nay "," ");}
   s=" "+wordsToDigits(s.trim())+" ";
+  /* Ngày nói trong câu: "ngày 15", "mùng 5", "ngày 15 tháng 11", "15/11". Số ngày không bị hiểu nhầm là số tiền. */
+  var dmm=s.match(/ (?:vào )?(?:ngày|mùng|mồng) (\d{1,2})(?: tháng (\d{1,2}))?(?: năm (\d{4}))?(?= )/)||s.match(/ (\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?= )/);
+  if(dmm){var dIso=spokenDay(+dmm[1],dmm[2]?+dmm[2]:0,dmm[3]?+dmm[3]:0);if(dIso){r.date=dIso;s=s.replace(dmm[0]," ");}}
   /* Chuẩn hóa cách máy chép giọng nói: "1 500 000" → 1500000, "5 trăm nghìn" → 500 nghìn, "nửa triệu" → 0,5 triệu, "tỉ" → "tỷ". */
   s=s.replace(/[\u00a0\u202f]/g," ").replace(/ tỉ(?= )/g," tỷ").replace(/ nửa (triệu|tr|củ|tỷ)(?= )/g," 0,5 $1");
   /* Safari trên iPhone đôi khi chép "triệu" thành "1.000.000" dính liền số trước hoặc sai dấu chấm:
@@ -1162,7 +1183,7 @@ function heardLine(t){
   var r=parseQuick(t,userType,true),c=speechClean(t);
   /* Giống lúc lưu: chỉ nói số tiền thì dùng danh mục đang chọn trong bảng. */
   var cc=$("cat").value,ct=$("typeI").checked?"i":"e";if(!r.hit&&r.t===ct&&cc&&CATNAME[cc])r.c=cc;
-  return "Nghe được: «"+c+"»"+(r.amount?" → "+exact(r.amount)+" · "+(r.t==="i"?"Thu":"Chi")+" · "+(CATNAME[r.c]||"Khác"):"");
+  return "Nghe được: «"+c+"»"+(r.amount?" → "+exact(r.amount)+" · "+(r.t==="i"?"Thu":"Chi")+" · "+(CATNAME[r.c]||"Khác")+(r.date&&r.date!==TODAY?" · ngày "+(+r.date.slice(8))+"/"+(+r.date.slice(5,7))+(r.date.slice(0,4)!==TODAY.slice(0,4)?"/"+r.date.slice(0,4):""):""):"");
 }
 function mergeSpeech(list){
   var T="",Tf=false,norm=function(x){return x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,"");};
@@ -2521,13 +2542,13 @@ function webSpeech(){
   return {
     onPartial:function(f){P.push(f);},onFinal:function(f){F.push(f);},onState:function(f){ST.push(f);},onError:function(f){ER.push(f);},
     active:function(){return on;},
-    /* Nghe một câu: ngừng nói khoảng 1,3 giây thì tự dừng và lưu; tối đa 12 giây.
+    /* Nghe liên tục (continuous, như bản 30: app cài trên iPhone chỉ trả chữ ở chế độ này), ngừng nói khoảng 1,3 giây thì tự dừng và lưu; tối đa 12 giây.
        Mỗi lần có kết quả, ghép lại các mảnh bằng mergeSpeech (không nối bừa) để không ra số sai như "50 1.000.000". */
     start:function(o){return new Promise(function(res,rej){
       var started=false,finals="",interim="",quiet=null,cap=null;
       var hush=function(ms){clearTimeout(quiet);quiet=setTimeout(function(){try{rec.stop();}catch(e){}},ms);};
       try{rec=new SR();}catch(e){rej({code:"unavailable"});return;}
-      rec.lang=o&&o.language==="vi"?"vi-VN":(navigator.language||"vi-VN");rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+      rec.lang=o&&o.language==="vi"?"vi-VN":(navigator.language||"vi-VN");rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
       var wd=setTimeout(function(){if(!started){try{rec.abort();}catch(e){}emit(ST,{state:"idle"});rej({code:"not_granted"});}},2500);
       rec.onstart=function(){clearTimeout(wd);on=true;started=true;emit(ST,{state:"listening"});res();hush(6000);cap=setTimeout(function(){try{rec.stop();}catch(e){}},12000);};
       rec.onresult=function(ev){
@@ -2560,7 +2581,7 @@ function kbVoice(mic){
     lab.innerHTML=mic.innerHTML;mic.parentNode.replaceChild(lab,mic);mic=lab;
   }
   mic.hidden=false;mic.dataset.kb="1";mic.classList.remove("on");$("micTxt").textContent="Nói";
-  $("kbHint").hidden=false;$("kbHint").textContent="App cài trên màn hình chính không được iPhone cho dùng micro trực tiếp. Bấm Nói để mở bàn phím, rồi bấm nút micro 🎤 ở hàng dưới cùng của bàn phím (góc phải) và đọc, ví dụ: tiền xăng năm trăm nghìn. Ngừng nói khoảng 2 giây là app tự lưu. Không thấy nút micro: vào Cài đặt → Cài đặt chung → Bàn phím → bật Đọc chính tả.";
+  $("kbHint").hidden=false;$("kbHint").textContent="Micro của app chưa nghe được trên máy này. Bấm Nói để mở bàn phím, rồi bấm nút micro 🎤 ở hàng dưới cùng của bàn phím (góc phải) và đọc, ví dụ: tiền xăng năm trăm nghìn. Ngừng nói khoảng 2 giây là app tự lưu. Không thấy nút micro: vào Cài đặt → Cài đặt chung → Bàn phím → bật Đọc chính tả.";
   if(mic.dataset.kbBound)return;mic.dataset.kbBound="1";
   var q=$("quick"),heard=$("heard"),prev="",dict=false,tmr=null,lastText="",lastAt=0;
   mic.addEventListener("click",function(){
@@ -2589,13 +2610,11 @@ function kbVoice(mic){
     },2000);
   });
 }
-/* App mở từ màn hình chính iPhone (không phải tab Safari). */
-var STANDALONE=window.navigator.standalone===true||!!(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches);
 if(window.claude&&typeof window.claude.use==="function"){
   window.claude.use("dictation").then(function(d){if(d)setupVoice(d);else{var w=webSpeech();if(w)setupVoice(w);else kbVoice($("mic"));}}).catch(function(){var w=webSpeech();if(w)setupVoice(w);else kbVoice($("mic"));});
 }else{
-  /* App cài ở màn hình chính: iPhone bật micro nhưng không trả chữ về, nên dùng micro bàn phím. */
-  var ws=STANDALONE?null:webSpeech();if(ws)setupVoice(ws);else kbVoice($("mic"));
+  /* Nghe trực tiếp ở cả Safari và app cài. Chỉ khi micro không trả chữ (2 lần liền) hoặc không bật được thì mới chuyển sang micro bàn phím. */
+  var ws=webSpeech();if(ws)setupVoice(ws);else kbVoice($("mic"));
 }
 
 window.addEventListener("resize",function(){requestAnimationFrame(fitAll);});
