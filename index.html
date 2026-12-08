@@ -654,7 +654,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
-  <div class="appver">Dòng Tiền · bản 32</div>
+  <div class="appver">Dòng Tiền · bản 33</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -1030,44 +1030,56 @@ function wordsToDigits(s){
   }
   return out.join(" ");
 }
-/* Thứ tự quan trọng: cụm từ cụ thể đứng trước để không bị bắt nhầm (ví dụ "tiktok shop" là mua sắm, "tiktok" là thu MMO). */
+/* Từ khóa nhận danh mục khi nói hoặc gõ nhanh. Thứ tự quan trọng: cụm từ cụ thể đứng trước để không bị bắt nhầm
+   (ví dụ "khóa học youtube" là chi Khóa học MMO, "tiktok shop" là chi Shopee, "youtube" là thu MMO, "grab food" là ăn uống chứ không phải taxi). */
 var BASE_KEYS=[
-  ["e","khoammo",["khóa học mmo","khoá học mmo","khóa học youtube","khoá học youtube","khóa học tiktok","khoá học tiktok","khóa youtube","khóa tiktok","khóa mmo","mentor","coaching"]],
-  ["e","tuthien",["từ thiện","quyên góp","ủng hộ","cúng dường","công đức"]],
+  ["e","khoammo",["khóa học mmo","khóa học youtube","khóa học tiktok","khóa học affiliate","khóa học kiếm tiền","khóa học bán hàng","khóa youtube","khóa tiktok","khóa mmo","khóa affiliate","mentor","coaching"]],
+  ["e","an",["grab food","grabfood","shopee food","shopeefood","baemin","be food","gojek food","đặt đồ ăn","đồ ăn","ăn uống"]],
+  ["e","hoadon",["nạp tiền điện thoại","nạp điện thoại","tiền điện thoại","cước điện thoại","nạp card","thẻ cào"]],
+  ["e","nha",["phòng trọ","nhà trọ","tiền trọ","tiền nhà","thuê nhà","tiền thuê nhà"]],
+  ["e","tuthien",["từ thiện","quyên góp","ủng hộ","cúng dường","công đức","cúng chùa","đi chùa"]],
   ["e","online",["tiktok shop"]],
-  ["e","thietbi",["máy tính","laptop","macbook","màn hình","bàn phím","chuột máy tính","micro","mic","tai nghe","webcam","ipad","mua điện thoại","thiết bị"]],
-  ["e","phanmem",["canva","capcut","chatgpt","vpn","tên miền","domain","hosting","vps","phần mềm","bản quyền"]],
-  ["i","luong",["lương"]],["i","thuong",["thưởng"]],["i","mmo",["mmo","youtube","adsense","affiliate","tiktok","tiếp thị liên kết","kiếm tiền online"]],
-  ["i","phu",["thu nhập","được trả","nhận tiền","bán được","tiền lãi"]],
-  ["e","dautu",["bitcoin","btc","crypto","eth","usdt","chứng khoán","cổ phiếu","mua vàng","đầu tư","quỹ mở"]],
+  ["i","thukhac",["được cho","được lì xì","được mừng tuổi","được mừng","được tặng","được biếu","hoàn tiền","tiền hoàn","được hoàn","cashback"]],
+  ["i","mmo",["mmo","youtube","adsense","affiliate","aff","tiktok","tiếp thị liên kết","kiếm tiền online","kiếm tiền mạng","thu nhập online","tiền online","làm online","bán hàng online","tiền quảng cáo","google trả","facebook trả","kênh"]],
+  ["e","thietbi",["máy tính","laptop","macbook","màn hình","bàn phím","chuột máy tính","micro","mic","tai nghe","webcam","ipad","mua điện thoại","điện thoại mới","máy ảnh","thiết bị"]],
+  ["e","phanmem",["canva","capcut","chatgpt","vpn","tên miền","domain","hosting","vps","phần mềm","bản quyền","icloud","google one","google drive","microsoft","office 365","adobe","midjourney"]],
+  ["i","luong",["lương"]],["i","thuong",["thưởng"]],
+  ["i","phu",["thu nhập","được trả","nhận tiền","bán được","tiền lãi","làm thêm","tiền làm thêm","freelance","làm ngoài","việc phụ","bán đồ","bán xe","bán điện thoại","bán máy"]],
+  ["e","dautu",["bitcoin","btc","crypto","eth","usdt","chứng khoán","cổ phiếu","mua vàng","vàng","đầu tư","quỹ mở","tiết kiệm","gửi ngân hàng"]],
   ["e","maybay",["vé máy bay","máy bay","vé bay","vietjet","vietnam airlines","bamboo"]],
-  ["e","vexe",["vé xe khách","xe khách","vé xe","vé tàu","tàu hỏa","tàu hoả","limousine","xe giường nằm"]],
-  ["e","khachsan",["khách sạn","homestay","resort","nhà nghỉ","phòng nghỉ","agoda","booking"]],
-  ["e","xang",["đổ xăng","xăng"]],
-  ["e","lamdep",["cắt tóc","gội đầu","spa","mỹ phẩm","làm đẹp","làm nail","nail"]],
-  ["e","gym",["gym","tập gym","bơi","cầu lông","bóng đá","đá bóng","đá banh","yoga","pickleball","thể thao"]],
-  ["e","dien",["tiền điện","hóa đơn điện","hoá đơn điện","điện nhà","evn"]],
-  ["e","giadung",["gia dụng","đồ gia dụng","trang trí","nồi","chảo","chăn","gối","kệ","đồ dùng nhà"]],
-  ["e","online",["shopee","lazada","tiki","mua online","đặt hàng online","hàng online"]],
-  ["e","hoadon",["hóa đơn","hoá đơn","tiền nước","internet","wifi","điện thoại","cước"]],
-  ["e","suckhoe",["thuốc","khám","bệnh viện","nha khoa","bác sĩ"]],
-  ["e","giaoduc",["học phí","học","sách","khóa học","khoá học"]],
-  ["e","dilai",["gửi xe","xe buýt","sửa xe","rửa xe","thay dầu","vé tháng"]],
-  ["e","giaitri",["xem phim","phim","du lịch","game","karaoke","đi chơi"]],
-  ["e","nha",["tiền nhà","thuê nhà","tiền trọ"]],
-  ["e","an",["ăn","cơm","phở","bún","cà phê","cafe","trà sữa","trà","chợ","nhậu","bia","uống","bánh","siêu thị"]],
-  ["e","taxi",["taxi","grab","xanh sm","vinasun","mai linh","xe ôm","be car","gojek"]],
-  ["e","muasam",["mua","quần","áo","giày"]]
+  ["e","vexe",["vé xe khách","xe khách","vé xe","vé tàu","tàu hỏa","limousine","xe giường nằm","xe về quê"]],
+  ["e","khachsan",["khách sạn","homestay","resort","nhà nghỉ","phòng nghỉ","agoda","booking","thuê phòng","đặt phòng"]],
+  ["e","xang",["đổ xăng","xăng","đổ dầu"]],
+  ["e","lamdep",["cắt tóc","gội đầu","làm tóc","nhuộm tóc","uốn tóc","spa","mỹ phẩm","làm đẹp","làm nail","nail","son","son môi","skincare","kem dưỡng","nước hoa"]],
+  ["e","gym",["gym","tập gym","bơi","đi bơi","cầu lông","bóng đá","đá bóng","đá banh","yoga","pickleball","tennis","chạy bộ","thể thao"]],
+  ["e","dien",["tiền điện","hóa đơn điện","điện nhà","evn"]],
+  ["e","giadung",["gia dụng","đồ gia dụng","trang trí","nồi","chảo","chăn","gối","kệ","quạt","tủ","bàn ghế","đèn","đồ dùng nhà"]],
+  ["e","online",["shopee","lazada","tiki","sendo","mua online","đặt hàng online","hàng online","đặt hàng"]],
+  ["e","hoadon",["hóa đơn","tiền nước","tiền mạng","internet","wifi","điện thoại","cước","truyền hình","phí chung cư","phí quản lý","tiền rác"]],
+  ["e","suckhoe",["thuốc","khám","bệnh viện","nha khoa","răng","bác sĩ","tiêm","xét nghiệm","vitamin","sức khỏe"]],
+  ["e","giaoduc",["học phí","học","sách","khóa học"]],
+  ["e","dilai",["gửi xe","đỗ xe","xe buýt","sửa xe","rửa xe","vá xe","bơm xe","thay lốp","thay dầu","thay nhớt","bảo dưỡng xe","phí cầu đường","cầu đường","trạm thu phí","vé tháng"]],
+  ["e","giaitri",["xem phim","phim","du lịch","game","karaoke","đi chơi","netflix","spotify","bida","bi a","đi phượt","công viên"]],
+  ["e","an",["ăn","cơm","phở","bún","cà phê","cafe","trà sữa","trà","chợ","nhậu","bia","uống","bánh","siêu thị","rau","trái cây","hoa quả","thịt","gạo","lẩu","nướng","ăn vặt"]],
+  ["e","taxi",["taxi","grab","xanh sm","vinasun","mai linh","xe ôm","be car","đi be","gọi be","gojek","đặt xe","gọi xe"]],
+  ["e","khac",["mừng cưới","đám cưới","đám ma","đám giỗ","phúng viếng","lì xì","quà","tiền mừng","sinh nhật"]],
+  ["e","muasam",["mua","quần","áo","giày","dép","túi","váy","đồng hồ","kính"]]
 ];
 /* Số trần từ 1.000 trở lên là đúng số đồng (20000 là 20.000 ₫). Số trần dưới 1.000 không thể là số tiền thật nên hiểu là nghìn:
    "cà phê 45" là 45.000 ₫. Có đơn vị thì theo đơn vị: 45k, 1,5tr, 2 triệu rưỡi, 500 đồng. */
 /* Đưa dấu thanh kiểu cũ về một kiểu (khoẻ → khỏe, hoá → hóa, thuỷ → thủy) để so khớp từ khóa. */
 var VI_TONE={"oá":"óa","oà":"òa","oả":"ỏa","oã":"õa","oạ":"ọa","oé":"óe","oè":"òe","oẻ":"ỏe","oẽ":"õe","oẹ":"ọe","uý":"úy","uỳ":"ùy","uỷ":"ủy","uỹ":"ũy","uỵ":"ụy"};
-function viNorm(x){return String(x).normalize("NFC").replace(/o[áàảãạéèẻẽẹ]|u[ýỳỷỹỵ]/g,function(m){return VI_TONE[m]||m;});}
+function viNorm(x){return String(x).normalize("NFC").replace(/(?<!\p{L})(\p{L}*?)(o[áàảãạéèẻẽẹ]|u[ýỳỷỹỵ])(?!\p{L})/gu,function(m,pre,v){return /q$/.test(pre)&&v.charAt(0)==="u"?m:pre+(VI_TONE[v]||v);});}
 function parseQuick(text,defType,spoken){
   var s=" "+viNorm(text.toLowerCase()).replace(/[.,!?;:]+(?=\s|$)/g," ").replace(/₫|\$|vnđ|vnd/g," ").replace(/\s+/g," ").trim()+" ";
-  /* "MMO" khi đọc thành tiếng có thể bị chép thành "m m o", "m.m.o", "em em ô", "mờ mờ ô". */
-  s=s.replace(/ (?:m[ .]?m[ .]?o|em[ -]?em[ -]?(?:ô|o|âu)|mờ mờ (?:ô|o)) /g," mmo ");
+  /* "MMO" khi đọc thành tiếng có thể bị chép thành "m m o", "M M Ô", "m.m.o", "M&O", "em em ô", "em mờ ô", "mờ mờ ô".
+     So khớp trên bản bỏ dấu (bỏ dấu từng ký tự nên vị trí giữ nguyên), rồi thay đúng đoạn đó trong câu gốc. */
+  var fs=Array.from(s).map(function(ch){return ch.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace("đ","d").charAt(0)||ch;}).join("");
+  if(fs.length===s.length){
+    var MMO_RE=/ (?:m ?[.&-]? ?m ?[.&-]? ?o|m ?& ?o|em ?-?em ?-?(?:o|au)|mo ?mo ?o|em ?mo ?o)(?= )/g,mm,cuts=[];
+    while((mm=MMO_RE.exec(fs)))cuts.push([mm.index,mm.index+mm[0].length]);
+    for(var ci=cuts.length-1;ci>=0;ci--)s=s.slice(0,cuts[ci][0])+" mmo"+s.slice(cuts[ci][1]);
+  }
   s=s.replace(/(\d)\s*(?:đồng|đ)(?= )/g,"$1đ").replace(/ đồng(?= )/g,"");
   var r={};
   if(s.indexOf(" hôm kia ")>=0){r.date=shiftDay(-2);s=s.replace(" hôm kia "," ");}
@@ -1117,7 +1129,7 @@ function parseQuick(text,defType,spoken){
   else if(/^ chi /.test(s)){forced="e";s=s.replace(/^ chi /," ");}
   var t=forced||(hit&&hit[0]==="i"?"i":defType||"e");
   r.t=t;r.c=hit&&hit[0]===t?hit[1]:(t==="i"?"thukhac":"khac");r.hit=!!(hit&&hit[0]===t);
-  var note=s.replace(/\s+/g," ").trim().replace(/(^| )mmo(?= |$)/g,"$1MMO");
+  var note=s.replace(/ (?:hết|mất|tốn|khoảng|được)(?= )/g," ").replace(/\s+/g," ").trim().replace(/(^| )mmo(?= |$)/g,"$1MMO");
   r.note=note?note.charAt(0).toUpperCase()+note.slice(1):"";
   return r;
 }
