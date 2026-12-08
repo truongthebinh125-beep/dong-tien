@@ -654,7 +654,7 @@ body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
       <div id="layoutList"></div>
     </div>
   </details>
-  <div class="appver">Dòng Tiền · bản 31</div>
+  <div class="appver">Dòng Tiền · bản 32</div>
 </div>
 
 <div class="dock"><button class="fab" id="fab" type="button" aria-label="Ghi một khoản"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg></button></div>
@@ -1061,8 +1061,13 @@ var BASE_KEYS=[
 ];
 /* Số trần từ 1.000 trở lên là đúng số đồng (20000 là 20.000 ₫). Số trần dưới 1.000 không thể là số tiền thật nên hiểu là nghìn:
    "cà phê 45" là 45.000 ₫. Có đơn vị thì theo đơn vị: 45k, 1,5tr, 2 triệu rưỡi, 500 đồng. */
+/* Đưa dấu thanh kiểu cũ về một kiểu (khoẻ → khỏe, hoá → hóa, thuỷ → thủy) để so khớp từ khóa. */
+var VI_TONE={"oá":"óa","oà":"òa","oả":"ỏa","oã":"õa","oạ":"ọa","oé":"óe","oè":"òe","oẻ":"ỏe","oẽ":"õe","oẹ":"ọe","uý":"úy","uỳ":"ùy","uỷ":"ủy","uỹ":"ũy","uỵ":"ụy"};
+function viNorm(x){return String(x).normalize("NFC").replace(/o[áàảãạéèẻẽẹ]|u[ýỳỷỹỵ]/g,function(m){return VI_TONE[m]||m;});}
 function parseQuick(text,defType,spoken){
-  var s=" "+text.toLowerCase().replace(/[.,!?;:]+(?=\s|$)/g," ").replace(/₫|\$|vnđ|vnd/g," ").replace(/\s+/g," ").trim()+" ";
+  var s=" "+viNorm(text.toLowerCase()).replace(/[.,!?;:]+(?=\s|$)/g," ").replace(/₫|\$|vnđ|vnd/g," ").replace(/\s+/g," ").trim()+" ";
+  /* "MMO" khi đọc thành tiếng có thể bị chép thành "m m o", "m.m.o", "em em ô", "mờ mờ ô". */
+  s=s.replace(/ (?:m[ .]?m[ .]?o|em[ -]?em[ -]?(?:ô|o|âu)|mờ mờ (?:ô|o)) /g," mmo ");
   s=s.replace(/(\d)\s*(?:đồng|đ)(?= )/g,"$1đ").replace(/ đồng(?= )/g,"");
   var r={};
   if(s.indexOf(" hôm kia ")>=0){r.date=shiftDay(-2);s=s.replace(" hôm kia "," ");}
@@ -1096,7 +1101,17 @@ function parseQuick(text,defType,spoken){
   /* Loại: chữ "thu"/"chi" đầu câu quyết định trước; rồi từ khóa thu nhập; còn lại theo nút Loại người dùng đang chọn. */
   var forced=null,hit=null;
   for(var i=0;i<KEYS.length;i++){
-    if(KEYS[i][2].some(function(k){return s.indexOf(" "+k+" ")>=0;})){hit=KEYS[i];break;}
+    if(KEYS[i][2].some(function(k){return s.indexOf(" "+viNorm(k)+" ")>=0;})){hit=KEYS[i];break;}
+  }
+  /* Không có từ khóa: thử tên danh mục (kể cả danh mục tự thêm), ví dụ "sức khỏe", "giải trí", "nhà ở". Tên dài nhất khớp được chọn. */
+  if(!hit){
+    var best=null;
+    [["e",CATS_E],["i",CATS_I]].forEach(function(p){p[1].forEach(function(c){
+      if(c[0]==="khac"||c[0]==="thukhac")return;
+      var full=viNorm(String(c[1]).toLowerCase()),parts=[full.replace(/,/g," ")].concat(full.split(","));
+      parts.forEach(function(nm){nm=" "+nm.replace(/\s+/g," ").trim()+" ";if(nm.length>4&&s.indexOf(nm)>=0&&(!best||nm.length>best[2].length))best=[p[0],c[0],nm];});
+    });});
+    if(best)hit=[best[0],best[1],[best[2].trim()]];
   }
   if(/^ thu (?!nhập )/.test(s)){forced="i";s=s.replace(/^ thu /," ");}
   else if(/^ chi /.test(s)){forced="e";s=s.replace(/^ chi /," ");}
